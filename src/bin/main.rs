@@ -1,9 +1,7 @@
 // src/bin/main.rs
 
-//
-// CHANGE: Removed AStarListener and NoOpListener as they are not used directly.
-//
-use rules_routes_rust::astar::{a_star, JsonLogger};
+use rules_routes_rust::astar::a_star;
+use rules_routes_rust::astar_listener::JsonLogger;
 use rules_routes_rust::{Graph, NodeId};
 use std::collections::HashSet;
 use std::fs;

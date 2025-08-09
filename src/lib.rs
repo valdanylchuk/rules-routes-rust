@@ -6,8 +6,9 @@ use std::collections::HashMap;
 pub type NodeId = u64;
 pub type WayId = u64;
 
-// Add this line to make the astar module public
+// Declare both modules as public parts of your library
 pub mod astar;
+pub mod astar_listener;
 
 #[derive(Serialize, Deserialize, Default, Debug)]
 pub struct Graph {

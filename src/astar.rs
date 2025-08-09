@@ -1,124 +1,27 @@
 // src/astar.rs
 
+// We now import the listener trait from our new sibling module.
+use super::astar_listener::AStarListener;
 use crate::{Graph, NodeId};
 #[allow(deprecated)]
 use geo::prelude::HaversineDistance;
 use geo::Point;
-use serde::Serialize;
 use std::cmp::Ordering;
 use std::collections::{BinaryHeap, HashMap};
 
-// --- Listener Trait and Structs ---
-
-/// Defines the events that the A* algorithm can report.
-/// A "listener" can implement this trait to react to these events.
-pub trait AStarListener {
-    /// Called every time a node is expanded (taken from the open set).
-    fn on_expand(
-        &mut self,
-        _position: NodeId,
-        _came_from: &HashMap<NodeId, NodeId>,
-        _g_score: u32,
-        _h_score: u32,
-        _open_set: &BinaryHeap<State>,
-    ) {
-    }
-
-    /// Called once the final path is found.
-    fn on_finish(&mut self, _path: &[NodeId]) {}
-}
-
-/// A listener that does nothing. Used when no logging is required.
-pub struct NoOpListener;
-impl AStarListener for NoOpListener {}
-
-/// A listener that builds a detailed JSON-serializable log.
-#[derive(Serialize, Default)]
-pub struct JsonLogger {
-    #[serde(skip)]
-    expansion_count: u32,
-    #[serde(skip)]
-    sample_every: u32,
-    #[serde(skip)]
-    path_log_every: u32, // Relative to recorded frames
-
-    pub nodes: HashMap<NodeId, (f64, f64)>,
-    pub frames: Vec<LogFrame>,
-    pub final_path: Option<Vec<NodeId>>,
-}
-
-#[derive(Serialize)]
-pub struct LogFrame {
-    // These fields are public so `main.rs` can read them to build the node coordinate map.
-    pub expanded: NodeId,
-    pub parent: Option<NodeId>,
-    g: u32,
-    h: u32,
-    f: u32,
-    best_frontier: Option<NodeId>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    best_path: Option<Vec<NodeId>>,
-}
-
-impl JsonLogger {
-    pub fn new() -> Self {
-        JsonLogger {
-            sample_every: 1, // Default: log every expansion
-            path_log_every: 5,
-            ..Default::default()
-        }
-    }
-}
-
-impl AStarListener for JsonLogger {
-    fn on_expand(
-        &mut self,
-        position: NodeId,
-        came_from: &HashMap<NodeId, NodeId>,
-        g_score: u32,
-        h_score: u32,
-        open_set: &BinaryHeap<State>,
-    ) {
-        self.expansion_count += 1;
-        if self.expansion_count % self.sample_every != 0 {
-            return;
-        }
-
-        let mut best_path = None;
-        if (self.expansion_count / self.sample_every) % self.path_log_every == 0 {
-            if let Some(frontier_state) = open_set.peek() {
-                best_path = Some(reconstruct_path(came_from, frontier_state.position));
-            }
-        }
-
-        self.frames.push(LogFrame {
-            expanded: position,
-            g: g_score,
-            h: h_score,
-            f: g_score.saturating_add(h_score),
-            parent: came_from.get(&position).copied(),
-            best_frontier: open_set.peek().map(|s| s.position),
-            best_path,
-        });
-    }
-
-    fn on_finish(&mut self, path: &[NodeId]) {
-        self.final_path = Some(path.to_vec());
-    }
-}
-
-// --- Core A* Algorithm ---
-
+// This struct must remain public so the listener module can use it in trait method signatures.
 #[derive(Copy, Clone, Eq, PartialEq)]
 pub struct State {
     pub cost: u32,
     pub position: NodeId,
 }
+
 impl Ord for State {
     fn cmp(&self, other: &Self) -> Ordering {
         other.cost.cmp(&self.cost).then_with(|| self.position.cmp(&other.position))
     }
 }
+
 impl PartialOrd for State {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
@@ -134,7 +37,8 @@ fn heuristic(graph: &Graph, node: NodeId, goal: NodeId) -> u32 {
     p1.haversine_distance(&p2) as u32
 }
 
-fn reconstruct_path(came_from: &HashMap<NodeId, NodeId>, mut current: NodeId) -> Vec<NodeId> {
+// This helper function must be public so the listener module can call it.
+pub fn reconstruct_path(came_from: &HashMap<NodeId, NodeId>, mut current: NodeId) -> Vec<NodeId> {
     let mut total_path = vec![current];
     while let Some(&previous) = came_from.get(&current) {
         current = previous;
@@ -164,7 +68,6 @@ pub fn a_star<L: AStarListener>(
     while let Some(State { position: current, .. }) = open_set.pop() {
         let current_g = *g_score.get(&current).unwrap();
 
-        // --- NOTIFY LISTENER of node expansion ---
         listener.on_expand(
             current,
             &came_from,
@@ -172,11 +75,9 @@ pub fn a_star<L: AStarListener>(
             heuristic(graph, current, goal),
             &open_set,
         );
-        // --- End of notification ---
 
         if current == goal {
             let path = reconstruct_path(&came_from, current);
-            // --- NOTIFY LISTENER of final path ---
             listener.on_finish(&path);
             return Some((path, current_g));
         }
