@@ -12,15 +12,14 @@ use geo::prelude::HaversineDistance;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let path = "data/mitte.osm.pbf";
-    // FIX: Add 'mut' here because pbf.iter() needs to modify the reader's state.
     let mut pbf = OsmPbfReader::new(File::open(path)?);
 
-    // --- Pass 1: Discover required nodes and ways ---
+    // --- Pass 1: Discover required nodes and ways (This part is unchanged) ---
     println!("Pass 1: Discovering nodes on highways...");
+    // ... (the entire Pass 1 loop remains the same)
     let mut required_nodes = HashSet::<u64>::new();
     let mut highways = Vec::new();
 
-    // This loop borrows `pbf` mutably.
     for obj in pbf.iter().filter_map(Result::ok) {
         if let OsmObj::Way(way) = obj {
             if way.tags.contains_key("highway") {
@@ -39,16 +38,26 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // --- Pass 2: Extract node coordinates and build the graph ---
     println!("Pass 2: Extracting coordinates and building graph...");
-    // FIX: Add 'mut' here for the second pass as well.
     let mut pbf = OsmPbfReader::new(File::open(path)?);
     let mut graph = Graph::default();
 
-    // This loop also borrows `pbf` mutably.
     for obj in pbf.iter().filter_map(Result::ok) {
         if let OsmObj::Node(node) = obj {
             let node_id = node.id.0 as u64;
-            if required_nodes.contains(&node_id) {
+            
+            // --- MODIFIED LOGIC HERE ---
+            let is_poi = node.tags.contains_key("name");
+            
+            // Store coordinates if the node is part of a highway OR if it's a named POI.
+            // We need POI coordinates to find the nearest road.
+            if required_nodes.contains(&node_id) || is_poi {
                 graph.coords.insert(node_id, (node.lat(), node.lon()));
+            }
+
+            // If it's a named POI, add it to our poi map.
+            if let Some(name) = node.tags.get("name") {
+                // For this demo, we'll just keep the first one we see if names are duplicated.
+                graph.poi.entry(name.to_string()).or_insert(node_id);
             }
         }
     }
