@@ -11,7 +11,5 @@ pub struct Graph {
     pub edges: HashMap<NodeId, Vec<(NodeId, u32)>>,
     pub coords: HashMap<NodeId, (f64, f64)>,
     pub way_names: HashMap<WayId, String>,
-
-    // NEW FIELD: A map from a human-readable name to its OSM NodeId.
-    pub poi: HashMap<String, NodeId>,
+    pub node_names: HashMap<NodeId, String>,
 }
