@@ -1,0 +1,244 @@
+- Staatsoper
+- Alexanderplatz
+- U Stadtmitte
+- Hauptbahnhof
+- S Hackescher Markt
+- Charité Station 144i
+- Oranienburger Tor
+- Hauptbahnhof
+- U Französische Straße
+- Stier
+- Unter den Linden/Glinkastraße
+- S+U Hauptbahnhof
+- U Oranienburger Tor
+- Karlplatz
+- U Unter den Linden
+- Schumannstraße
+- Portal IV
+- Spandauer Straße/Marienkirche
+- Oranienburger Tor
+- Bundestag
+- Friedrichstraße
+- S+U Hauptbahnhof
+- Werderscher Markt
+- Memhardstraße
+- A Haupeingang Charitéplatz
+- U Märkisches Museum
+- Eingang Europaplatz
+- S Hackescher Markt
+- Spandauer Straße/Marienkirche
+- Charité - Campus Mitte
+- U Märkisches Museum/Inselstraße
+- Staatsoper
+- Klosterstraße
+- Berliner Schloss
+- Jüdenstraße
+- Deutsches Theater
+- U Rotes Rathaus
+- Friedrichstraße/Reinhardtstraße
+- ApartHotel Residenz Am Deutschen Theater
+- Anlieferung
+- Französische Straße
+- Spandauer Straße/Marienkirche
+- Portal I
+- Elch
+- S+U Alexanderplatz/Memhardstraße
+- S+U Alexanderplatz/Memhardstraße
+- S+U Hauptbahnhof (Invalidenstr.)
+- U Museumsinsel
+- Berliner Dom
+- U Oranienburger Tor
+- Deutsches Theater
+- Bundestag
+- S+U Friedrichstraße
+- U Weinmeisterstraße
+- Neumannsgasse
+- S+U Friedrichstraße
+- Zählstelle Invalidenstraße Richtung Osten
+- U Weinmeisterstraße/Gipsstraße
+- S+U Alexanderplatz/Memhardstraße
+- S Hackescher Markt
+- Weinmeisterstraße
+- Schumannstraße
+- U Museumsinsel
+- Friedrichstraße
+- U Französische Straße
+- ApartHotel Residenz Am Deutschen Theater
+- S+U Friedrichstraße
+- S+U Brandenburger Tor
+- U Weinmeisterstraße/Gipsstraße
+- Moltkebrücke
+- Futurium
+- Unter den Linden/Glinkastraße
+- Georgenstraße/Am Kupfergraben
+- U Unter den Linden
+- S+U Alexanderplatz/Memhardstraße
+- U Unter den Linden
+- U Oranienburger Tor
+- S+U Friedrichstraße
+- U Märkisches Museum/Inselstraße
+- Fischerinsel
+- S+U Friedrichstraße
+- Bär
+- Friedrichstraße/Reinhardtstraße
+- Märkisches Museum
+- Nikolaiviertel
+- U Weinmeisterstraße/Gipsstraße
+- Deutsches Theater
+- Weinmeisterstraße
+- Friedrichstraße
+- Alexanderplatz
+- S+U Brandenburger Tor
+- U Unter den Linden
+- Unter den Linden
+- Hauptbahnhof-Europaplatz
+- Platz der Republik
+- S+U Brandenburger Tor
+- Platz der Republik
+- Friedrichstraße
+- Unter den Linden
+- Hauptbahnhof
+- Werderscher Markt
+- Baustellen-Einfahrt Tor 8
+- Neumannsgasse
+- Spandauer Straße/Marienkirche
+- Berliner Schloss
+- Bundestag
+- Schumannstraße
+- Friedrichstraße/Reinhardtstraße
+- S Hackescher Markt
+- Fischerinsel
+- Staatsoper
+- S+U Brandenburger Tor
+- Bison
+- U Rotes Rathaus
+- Spandauer Straße/Marienkirche
+- Alexanderplatz
+- Futurium
+- Neumannsgasse
+- U Märkisches Museum/Inselstraße
+- S+U Alexanderplatz/Memhardstraße
+- S+U Brandenburger Tor
+- Fischerinsel
+- U Weinmeisterstraße/Gipsstraße
+- Eingang Washingtonplatz
+- Charité Stationen 147-149
+- Werderscher Markt
+- Bundestag
+- Hannoversche Straße
+- Mollstraße/Prenzlauer Allee
+- Französische Straße
+- S+U Brandenburger Tor
+- Französische Straße
+- Platz der Republik
+- Jüdenstraße
+- Deutsches Theater
+- Portal II
+- Staatsoper
+- Hirsch
+- U Weinmeisterstraße
+- U Unter den Linden
+- Memhardstraße
+- S Hackescher Markt
+- S+U Brandenburger Tor
+- U Rotes Rathaus
+- Märkisches Museum
+- Rotes Rathaus
+- Unter den Linden
+- Friedrichstraße
+- S+U Brandenburger Tor
+- U Oranienburger Tor
+- Friedrichstraße
+- Aufzug Bahnsteig U5
+- Reichstag/Bundestag
+- Friedrichstraße
+- U Märkisches Museum/Inselstraße
+- S+U Hauptbahnhof (Invalidenstr.)
+- S+U Hauptbahnhof/​Washingtonplatz
+- Französische Straße
+- Elch
+- Charité Station 141
+- Unter den Linden
+- Nikolaiviertel
+- Oranienburger Tor
+- Spandauer Straße/Marienkirche
+- Fischerinsel
+- S+U Alexanderplatz/Memhardstraße
+- Jüdenstraße
+- S+U Alexanderplatz/Memhardstraße
+- S+U Hauptbahnhof
+- Rotes Rathaus
+- S+U Alexanderplatz/Memhardstraße
+- Charité - Campus Mitte
+- Eingang B
+- S+U Alexanderplatz/Memhardstraße
+- U Unter den Linden
+- S Hackescher Markt
+- Memhardstraße
+- City Quartier Dom-Aquarée Berlin Radisson Collection
+- U Rotes Rathaus
+- S+U Alexanderplatz/Memhardstraße
+- Bundeskanzleramt
+- Berliner Schloss
+- Rosa-Luxemburg-Platz
+- S Hackescher Markt
+- S+U Brandenburger Tor
+- S+U Alexanderplatz/Memhardstraße
+- Reichstag/Bundestag
+- Jüdenstraße
+- U Unter den Linden
+- Friedrichstraße/Reinhardtstraße
+- Behrenstraße/Wilhelmstraße
+- U Oranienburger Tor
+- Memhardstraße
+- U Bundestag
+- S+U Alexanderplatz/Memhardstraße
+- Alexanderplatz
+- U Museumsinsel
+- Museumsinsel
+- Berliner Schloss
+- Alexanderplatz
+- U Oranienburger Tor
+- U Unter den Linden
+- S Hackescher Markt
+- Eingang C
+- City Quartier Dom-Aquarée
+- Rotes Rathaus
+- Fischerinsel
+- Werderscher Markt
+- Behrenstraße/Wilhelmstraße
+- Hauptbahnhof
+- Oranienburger Straße
+- U Museumsinsel
+- S+U Friedrichstraße
+- S+U Brandenburger Tor
+- Charité - Campus Mitte
+- Neumannsgasse
+- Fischerinsel
+- Behrenstraße/Wilhelmstraße
+- Oranienburger Straße
+- Hauptbahnhof
+- S+U Alexanderplatz/Memhardstraße
+- Tiefgarage Bebelplatz
+- Unter den Linden
+- Spandauer Straße/Marienkirche
+- Großstadtgarage
+- Reichstag/Bundestag
+- Portal V
+- Dorotheenstraße/Friedrichstraße
+- Reichstag/Bundestag
+- Charité - Campus Mitte
+- Memhardstraße
+- Bison
+- Schumannstraße
+- U Bundestag
+- Fischerinsel
+- Museumsinsel
+- Friedrich-List-Ufer
+- Weinmeisterstraße
+- Eingang A
+- Spandauer Straße/Marienkirche
+- Klosterstraße
+- Behrenstraße/Wilhelmstraße
+- U Stadtmitte
+- Platz der Republik

@@ -1,0 +1,87 @@
+   1 - A Haupeingang Charitéplatz
+   1 - Anlieferung
+   1 - Aufzug Bahnsteig U5
+   1 - Bär
+   1 - Baustellen-Einfahrt Tor 8
+   1 - Berliner Dom
+   1 - Bundeskanzleramt
+   1 - Charité Station 141
+   1 - Charité Station 144i
+   1 - Charité Stationen 147-149
+   1 - City Quartier Dom-Aquarée
+   1 - City Quartier Dom-Aquarée Berlin Radisson Collection
+   1 - Dorotheenstraße/Friedrichstraße
+   1 - Eingang A
+   1 - Eingang B
+   1 - Eingang C
+   1 - Eingang Europaplatz
+   1 - Eingang Washingtonplatz
+   1 - Friedrich-List-Ufer
+   1 - Georgenstraße/Am Kupfergraben
+   1 - Großstadtgarage
+   1 - Hannoversche Straße
+   1 - Hauptbahnhof-Europaplatz
+   1 - Hirsch
+   1 - Karlplatz
+   1 - Mollstraße/Prenzlauer Allee
+   1 - Moltkebrücke
+   1 - Portal I
+   1 - Portal II
+   1 - Portal IV
+   1 - Portal V
+   1 - Rosa-Luxemburg-Platz
+   1 - S+U Hauptbahnhof/​Washingtonplatz
+   1 - Stier
+   1 - Tiefgarage Bebelplatz
+   1 - U Märkisches Museum
+   1 - Zählstelle Invalidenstraße Richtung Osten
+   2 - ApartHotel Residenz Am Deutschen Theater
+   2 - Bison
+   2 - Elch
+   2 - Futurium
+   2 - Klosterstraße
+   2 - Märkisches Museum
+   2 - Museumsinsel
+   2 - Nikolaiviertel
+   2 - Oranienburger Straße
+   2 - S+U Hauptbahnhof (Invalidenstr.)
+   2 - U Bundestag
+   2 - U Französische Straße
+   2 - U Stadtmitte
+   2 - U Weinmeisterstraße
+   2 - Unter den Linden/Glinkastraße
+   3 - Oranienburger Tor
+   3 - Rotes Rathaus
+   3 - S+U Hauptbahnhof
+   3 - Weinmeisterstraße
+   4 - Behrenstraße/Wilhelmstraße
+   4 - Berliner Schloss
+   4 - Bundestag
+   4 - Charité - Campus Mitte
+   4 - Deutsches Theater
+   4 - Französische Straße
+   4 - Friedrichstraße/Reinhardtstraße
+   4 - Jüdenstraße
+   4 - Neumannsgasse
+   4 - Platz der Republik
+   4 - Reichstag/Bundestag
+   4 - Schumannstraße
+   4 - Staatsoper
+   4 - U Märkisches Museum/Inselstraße
+   4 - U Museumsinsel
+   4 - U Rotes Rathaus
+   4 - U Weinmeisterstraße/Gipsstraße
+   4 - Werderscher Markt
+   5 - Alexanderplatz
+   5 - Hauptbahnhof
+   5 - Memhardstraße
+   5 - Unter den Linden
+   6 - S+U Friedrichstraße
+   6 - U Oranienburger Tor
+   7 - Fischerinsel
+   7 - Friedrichstraße
+   8 - S Hackescher Markt
+   8 - Spandauer Straße/Marienkirche
+   8 - U Unter den Linden
+  10 - S+U Brandenburger Tor
+  13 - S+U Alexanderplatz/Memhardstraße
