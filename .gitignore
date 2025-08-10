@@ -1,6 +1,8 @@
 /target
 /data/big
 /data/frames
+/data/good-examples
+
 /visualize/.venv
 
 path_log.json
