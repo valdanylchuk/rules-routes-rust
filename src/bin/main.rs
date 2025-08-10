@@ -21,6 +21,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     println!("Searching for interesting path...");
     let start_time = Instant::now();
+    let max_distance = 800; // meters
 
     for i in 0..2000 {
         let start_node = named_nodes[(i * 13) % named_nodes.len()];
@@ -30,11 +31,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let (lat1, lon1) = graph.coords[&start_node];
         let (lat2, lon2) = graph.coords[&end_node];
         #[allow(deprecated)]
-        if Point::new(lon1, lat1).haversine_distance(&Point::new(lon2, lat2)) > 800.0 { continue; }
+        if Point::new(lon1, lat1).haversine_distance(&Point::new(lon2, lat2)) > max_distance as f64 { continue; }
 
         let mut logger = JsonLogger::new();
         if let Some((path, cost)) = a_star(&graph, start_node, end_node, &mut logger) {
-            if cost < 800 && !path.is_empty() {
+            if cost < max_distance && !path.is_empty() {
                 let complexity = logger.frames.len() as f64 / path.len() as f64;
                 if complexity > best.0 {
                     best = (
