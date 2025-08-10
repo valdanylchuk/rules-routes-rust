@@ -29,7 +29,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     println!("Graph loaded with {} nodes and {} named nodes.", graph.coords.len(), graph.node_names.len());
 
-    let start_name = "Karlplatz";
+    let start_name = "Berliner Dom";
     let end_name = "Rosa-Luxemburg-Platz";
     let Some(start_node) = find_node_by_name(start_name, &graph) else {
         println!("Could not find start node: '{}'", start_name);
@@ -42,10 +42,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Let's see some of the landmarks we found!
     println!("\n--- Sample named nodes ---");
-    for (_, name) in graph.node_names.iter().take(300) {
+    for (_, name) in graph.node_names.iter().take(10) {
         println!("- {}", name);
     }
-    println!("---------------------------------\n");
 
     println!("\nPlanning route from '{}' to '{}'...", start_name, end_name);
 
