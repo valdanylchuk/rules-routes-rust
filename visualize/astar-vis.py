@@ -6,54 +6,68 @@ import matplotlib.pyplot as plt
 # Load PBF
 osm = OSM("../data/mitte.osm.pbf")
 
-# Extract drivable roads
-roads = osm.get_network(network_type="driving")
+# --- 1. CREATE ROAD HIERARCHY ---
+# Get different road types into separate GeoDataFrames
+# This allows us to plot them with different styles
+major_roads_filter = {"highway": ["motorway", "primary", "secondary", "tertiary"]}
+major_roads = osm.get_network(network_type="driving")
 
-# Optional: water + green
+street_filter = {"highway": ["residential", "living_street", "unclassified", "service"]}
+streets = osm.get_network(network_type="driving")
+# --------------------------------
+
+# Get landuse/natural features
 water = osm.get_data_by_custom_criteria(
-    custom_filter={"natural": ["water"], "water": True, "waterway": True},
-    filter_type="keep"
+    custom_filter={"natural": ["water"], "water": True, "waterway": True}
 )
 parks = osm.get_data_by_custom_criteria(
-    custom_filter={"leisure": ["park"], "landuse": ["grass", "forest"]},
-    filter_type="keep"
+    custom_filter={"leisure": ["park"], "landuse": ["grass", "forest"]}
 )
-
-# --- ADDED ---
-# Get island polygons to draw them on top of the water layer
 islands = osm.get_data_by_custom_criteria(
-    custom_filter={"place": ["island", "islet"]},
-    filter_type="keep"
+    custom_filter={"place": ["island", "islet"]}
 )
-# ---------------
 
-# Plot
-# Define colors for clarity
+# --- 2. ADD BUILDING FOOTPRINTS FOR DETAIL ---
+buildings = osm.get_data_by_custom_criteria(custom_filter={"building": True})
+# ---------------------------------------------
+
+
+# --- 3. REFINE COLORS & PLOT ---
 bg_color = "#f8f5e4"
 park_color = "#d4e8d4"
 water_color = "#a6cee3"
-road_color = "white"
+building_color = "#e4e1d7"
+road_casing_color = "#dcb" # A darker beige for outlines
 
 fig, ax = plt.subplots(figsize=(8, 8), facecolor=bg_color)
+ax.set_facecolor(bg_color)
 
-# --- MODIFIED PLOTTING ORDER ---
-
-# 1. Plot water
+# Plot land features
 if water is not None:
     water.plot(ax=ax, color=water_color, linewidth=0)
-
-# 2. Plot islands on top of water using the background color
-# This "cuts out" the islands from the water geometry
 if islands is not None:
     islands.plot(ax=ax, color=bg_color, linewidth=0)
-
-# 3. Plot parks (can be on mainland or on islands)
 if parks is not None:
     parks.plot(ax=ax, color=park_color, linewidth=0)
-    
-# 4. Plot roads on top of all other layers
-roads.plot(ax=ax, color=road_color, linewidth=0.8)
-# --------------------------------
+
+# Plot buildings
+if buildings is not None:
+    buildings.plot(ax=ax, color=building_color, linewidth=0.5, edgecolor=bg_color)
+
+# --- 4. PLOT ROAD HIERARCHY WITH CASINGS ---
+# Plot roads from widest to narrowest.
+# For each road type, plot a wider "casing" line first, then the main line on top.
+
+# Streets (thinner)
+if streets is not None:
+    streets.plot(ax=ax, color=road_casing_color, linewidth=1.2)
+    streets.plot(ax=ax, color="white", linewidth=0.7)
+
+# Major Roads (thicker)
+if major_roads is not None:
+    major_roads.plot(ax=ax, color=road_casing_color, linewidth=2.0)
+    major_roads.plot(ax=ax, color="white", linewidth=1.2)
+# ---------------------------------------------
 
 ax.axis("off")
-plt.savefig("../data/mitte_map.png", dpi=300, bbox_inches="tight", pad_inches=0, facecolor=bg_color)
+plt.savefig("../data/mitte_map.png", dpi=300, bbox_inches="tight", pad_inches=0)
