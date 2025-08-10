@@ -8,7 +8,7 @@ pub type WayId = u64;
 
 // Declare both modules as public parts of your library
 pub mod astar;
-pub mod astar_listener;
+pub mod astar_logger;
 
 #[derive(Serialize, Deserialize, Default, Debug)]
 pub struct Graph {

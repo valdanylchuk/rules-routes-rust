@@ -16,7 +16,6 @@ def get_bbox_width_in_meters(bbox):
     """Calculate the approximate width of a bounding box in meters."""
     min_lon, min_lat, max_lon, max_lat = bbox
     center_lat = (min_lat + max_lat) / 2
-    # Calculate distance along the line of latitude at the center of the box
     return geopy.distance.geodesic((center_lat, min_lon), (center_lat, max_lon)).m
 
 def create_base_map(osm, bbox):
@@ -24,7 +23,6 @@ def create_base_map(osm, bbox):
     Creates a rich, styled base map figure and axes object for a given bounding box.
     Road widths are scaled based on the geographic size of the bounding box.
     """
-    # --- DATA FETCHING ---
     all_roads = osm.get_network(network_type="driving")
     walkways = osm.get_network(network_type="walking")
     water = osm.get_data_by_custom_criteria(custom_filter={"natural": ["water"], "water": True, "waterway": True})
@@ -32,12 +30,10 @@ def create_base_map(osm, bbox):
     buildings = osm.get_data_by_custom_criteria(custom_filter={"building": True})
     islands = osm.get_data_by_custom_criteria(custom_filter={"place": ["island", "islet"]})
 
-    # --- DYNAMIC LINEWIDTH SCALING (FIX 1) ---
-    REFERENCE_BBOX_WIDTH_M = 1500  # A baseline width in meters for our reference line widths
+    REFERENCE_BBOX_WIDTH_M = 1500
     current_bbox_width_m = get_bbox_width_in_meters(bbox)
-    scale_factor = REFERENCE_BBOX_WIDTH_M / current_bbox_width_m
+    scale_factor = REFERENCE_BBOX_WIDTH_M / current_bbox_width_m if current_bbox_width_m > 0 else 1
     
-    # Filter road hierarchy
     major_roads, streets = None, None
     if all_roads is not None:
         major_road_types = ["motorway", "primary", "secondary", "tertiary"]
@@ -45,17 +41,14 @@ def create_base_map(osm, bbox):
         street_types = ["residential", "living_street", "unclassified", "service"]
         streets = all_roads[all_roads["highway"].isin(street_types)]
         
-    # --- STYLING AND PLOTTING ---
     bg_color = "#f8f5e4"
     fig, ax = plt.subplots(figsize=(8, 8), facecolor=bg_color)
     ax.set_facecolor(bg_color)
     
-    # Plot layers
     if water is not None: water.plot(ax=ax, color="#a6cee3", linewidth=0)
     if islands is not None: islands.plot(ax=ax, color=bg_color, linewidth=0)
     if parks is not None: parks.plot(ax=ax, color="#d4e8d4", linewidth=0)
     if buildings is not None: buildings.plot(ax=ax, color="#e4e1d7", linewidth=0.5, edgecolor=bg_color)
-    
     if walkways is not None and not walkways.empty:
         walkways.plot(ax=ax, color="#cfcbc1", linewidth=scale_factor * 0.7, capstyle='round', joinstyle='round')
 
@@ -118,12 +111,11 @@ if __name__ == "__main__":
     view_lat_margin = (max(lats) - min(lats)) * 0.1
     view_bbox = (min(lons) - view_lon_margin, min(lats) - view_lat_margin, max(lons) + view_lon_margin, max(lats) + view_lat_margin)
     
-    # FIX 2: Create a larger bounding box for fetching data to ensure features like islands are included
     fetch_lon_margin = (max(lons) - min(lons)) * 0.5
     fetch_lat_margin = (max(lats) - min(lats)) * 0.5
     fetch_bbox = (min(lons) - fetch_lon_margin, min(lats) - fetch_lat_margin, max(lons) + fetch_lon_margin, max(lats) + fetch_lat_margin)
     
-    print(f"Initializing OSM with larger fetch box to include all nearby features...")
+    print("Initializing OSM with larger fetch box...")
     osm_data = OSM("../data/mitte.osm.pbf", bounding_box=list(fetch_bbox))
     
     print("Gathering and sampling frames from log...")
@@ -178,7 +170,8 @@ if __name__ == "__main__":
     frame_files.append(final_frame_path)
 
     print(f"Combining frames into GIF...")
-    images = [Image.open(f) for f in frame_files]
+    # THE FIX IS HERE: Convert RGBA images to RGB to remove alpha channel before saving GIF.
+    images = [Image.open(f).convert('RGB') for f in frame_files]
     durations = [250] * (len(images) - 1) + [3000]
     
     gif_path = "../data/astar_animation.gif"

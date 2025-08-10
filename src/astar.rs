@@ -1,7 +1,7 @@
 // src/astar.rs
 
 // We now import the listener trait from our new sibling module.
-use super::astar_listener::AStarListener;
+use super::astar_logger::AStarLogger;
 use crate::{Graph, NodeId};
 #[allow(deprecated)]
 use geo::prelude::HaversineDistance;
@@ -49,7 +49,7 @@ pub fn reconstruct_path(came_from: &HashMap<NodeId, NodeId>, mut current: NodeId
 }
 
 /// Performs the A* search algorithm, notifying a listener of key events.
-pub fn a_star<L: AStarListener>(
+pub fn a_star<L: AStarLogger>(
     graph: &Graph,
     start: NodeId,
     goal: NodeId,

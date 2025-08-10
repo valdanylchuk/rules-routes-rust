@@ -1,14 +1,11 @@
 // src/bin/main.rs
 
 use rules_routes_rust::astar::a_star;
-use rules_routes_rust::astar_listener::JsonLogger;
+use rules_routes_rust::astar_logger::JsonLogger;
 use rules_routes_rust::{Graph, NodeId};
-use std::collections::HashSet;
-use std::fs;
 use std::fs::File;
 use std::io::BufReader;
 use std::time::Instant;
-use serde_json;
 
 /// Finds a node ID by its name. This is a simple "reverse lookup".
 fn find_node_by_name(name_to_find: &str, graph: &Graph) -> Option<NodeId> {
@@ -67,21 +64,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let log_file_path = "path_log.json";
         println!("\n💾 Writing visualization log to '{}'...", log_file_path);
         
-        let mut all_nodes_in_log = HashSet::new();
-        for frame in &logger.frames {
-            all_nodes_in_log.insert(frame.expanded);
-            if let Some(p) = frame.parent { all_nodes_in_log.insert(p); }
-        }
-        if let Some(p) = &logger.final_path { p.iter().for_each(|&id| { all_nodes_in_log.insert(id); }); }
+        // The saving logic is now neatly encapsulated in the logger.
+        logger.save_to_file(&graph, log_file_path)?;
         
-        for node_id in all_nodes_in_log {
-            if let Some(coords) = graph.coords.get(&node_id) {
-                logger.nodes.insert(node_id, *coords);
-            }
-        }
-        
-        let log_json = serde_json::to_string_pretty(&logger)?;
-        fs::write(log_file_path, log_json)?;
         println!("   - Log file written successfully with {} frames.", logger.frames.len());
 
     } else {

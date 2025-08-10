@@ -1,13 +1,14 @@
-// src/astar_listener.rs
+// src/astar_logger.rs
 
 use crate::astar::{reconstruct_path, State};
-use crate::NodeId;
+use crate::{Graph, NodeId};
 use serde::Serialize;
-use std::collections::{BinaryHeap, HashMap};
+use std::collections::{BinaryHeap, HashMap, HashSet};
+use std::fs;
 
 /// Defines the events that the A* algorithm can report.
 /// A "listener" can implement this trait to react to these events.
-pub trait AStarListener {
+pub trait AStarLogger {
     /// Called every time a node is expanded (taken from the open set).
     fn on_expand(
         &mut self,
@@ -25,7 +26,7 @@ pub trait AStarListener {
 
 /// A listener that does nothing. Used when no logging is required.
 pub struct NoOpListener;
-impl AStarListener for NoOpListener {}
+impl AStarLogger for NoOpListener {}
 
 /// A listener that builds a detailed JSON-serializable log.
 #[derive(Serialize, Default)]
@@ -62,9 +63,42 @@ impl JsonLogger {
             ..Default::default()
         }
     }
+
+    /// Populates the node coordinate map, serializes the log, and saves it to a file.
+    ///
+    /// This should be called after the A* algorithm has finished. It needs the `graph`
+    /// to look up the coordinates of all nodes that were part of the search.
+    pub fn save_to_file(&mut self, graph: &Graph, path: &str) -> Result<(), Box<dyn std::error::Error>> {
+        // 1. Collect all unique node IDs from the log frames and final path.
+        let mut all_nodes_in_log = HashSet::new();
+        for frame in &self.frames {
+            all_nodes_in_log.insert(frame.expanded);
+            if let Some(p) = frame.parent {
+                all_nodes_in_log.insert(p);
+            }
+        }
+        if let Some(p) = &self.final_path {
+            p.iter().for_each(|&id| {
+                all_nodes_in_log.insert(id);
+            });
+        }
+
+        // 2. Populate the `nodes` field with coordinates from the graph.
+        for node_id in all_nodes_in_log {
+            if let Some(coords) = graph.coords.get(&node_id) {
+                self.nodes.insert(node_id, *coords);
+            }
+        }
+
+        // 3. Serialize the logger and write to the file.
+        let log_json = serde_json::to_string_pretty(&self)?;
+        fs::write(path, log_json)?;
+
+        Ok(())
+    }
 }
 
-impl AStarListener for JsonLogger {
+impl AStarLogger for JsonLogger {
     fn on_expand(
         &mut self,
         position: NodeId,
