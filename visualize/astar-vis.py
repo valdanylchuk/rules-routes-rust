@@ -14,16 +14,13 @@ warnings.filterwarnings("ignore", category=FutureWarning)
 def create_base_map(osm, bbox):
     """
     Creates a rich, styled base map figure and axes object for a given bounding box.
-    This function is self-contained and handles all data fetching for the map background.
     """
-    # --- DATA FETCHING (for the full map extent) ---
     all_roads = osm.get_network(network_type="driving")
     walkways = osm.get_network(network_type="walking")
     water = osm.get_data_by_custom_criteria(custom_filter={"natural": ["water"], "water": True, "waterway": True})
     parks = osm.get_data_by_custom_criteria(custom_filter={"leisure": ["park"], "landuse": ["grass", "forest"]})
     buildings = osm.get_data_by_custom_criteria(custom_filter={"building": True})
 
-    # Filter road hierarchy
     major_roads, streets = None, None
     if all_roads is not None:
         major_road_types = ["motorway", "primary", "secondary", "tertiary"]
@@ -31,19 +28,16 @@ def create_base_map(osm, bbox):
         street_types = ["residential", "living_street", "unclassified", "service"]
         streets = all_roads[all_roads["highway"].isin(street_types)]
         
-    # --- STYLING AND PLOTTING ---
     bg_color = "#f8f5e4"
     fig, ax = plt.subplots(figsize=(8, 8), facecolor=bg_color)
     ax.set_facecolor(bg_color)
     
-    # Plot layers from bottom to top
     if water is not None: water.plot(ax=ax, color="#a6cee3", linewidth=0)
     if parks is not None: parks.plot(ax=ax, color="#d4e8d4", linewidth=0)
     if buildings is not None: buildings.plot(ax=ax, color="#e4e1d7", linewidth=0.5, edgecolor=bg_color)
-    
     if walkways is not None and not walkways.empty:
         walkways.plot(ax=ax, color="#cfcbc1", linewidth=0.5, capstyle='round', joinstyle='round')
-
+    
     road_casing_color = "#e4dcd2"
     if streets is not None and not streets.empty:
         streets.plot(ax=ax, color=road_casing_color, linewidth=1.0, capstyle='round', joinstyle='round')
@@ -53,7 +47,6 @@ def create_base_map(osm, bbox):
         major_roads.plot(ax=ax, color=road_casing_color, linewidth=1.8, capstyle='round', joinstyle='round')
         major_roads.plot(ax=ax, color="white", linewidth=1.0, capstyle='round', joinstyle='round')
 
-    # Set map bounds
     left, bottom, right, top = bbox
     ax.set_xlim(left, right)
     ax.set_ylim(bottom, top)
@@ -61,27 +54,27 @@ def create_base_map(osm, bbox):
     
     return fig, ax
 
-def draw_astar_overlay(ax, start_coords, goal_coords, best_path_coords, all_explored_edges, expanded_node_coords, scores):
+def draw_astar_overlay(ax, start_coords, goal_coords, best_path_coords, previous_best_paths, expanded_node_coords, scores):
     """
     Draws the A* visualization elements on top of an existing map axes.
     """
-    # 1. Explored Web (Faded Grey)
-    if all_explored_edges:
-        for (lon1, lat1), (lon2, lat2) in all_explored_edges:
-            ax.plot([lon1, lon2], [lat1, lat2], color="black", linewidth=2.0, alpha=0.3, zorder=3)
-            ax.plot([lon1, lon2], [lat1, lat2], color="grey", linewidth=1.0, alpha=0.4, zorder=4)
+    # 1. Previous Best Paths (Faded Grey)
+    if previous_best_paths:
+        for path in previous_best_paths:
+            if len(path) > 1:
+                lons, lats = zip(*path)
+                ax.plot(lons, lats, color="grey", linewidth=2.0, alpha=0.3, zorder=3)
 
-    # 2. Heuristic Line (Thin, dashed Yellow)
-    if best_path_coords and goal_coords:
-        last_node_coords = best_path_coords[-1]
-        ax.plot([last_node_coords[0], goal_coords[0]], [last_node_coords[1], goal_coords[1]],
-                color="#dbb42c", linewidth=1.2, linestyle='--', alpha=0.8, zorder=5)
+    # 2. Heuristic Line (from the expanded node)
+    if expanded_node_coords and goal_coords:
+        ax.plot([expanded_node_coords[0], goal_coords[0]], [expanded_node_coords[1], goal_coords[1]],
+                color="#dbb42c", linewidth=1.2, linestyle='--', alpha=0.8, zorder=4)
         
-    # 3. Best Path So Far (Solid Blue)
+    # 3. Current Best Path (Solid Blue)
     if best_path_coords and len(best_path_coords) > 1:
         path_lons, path_lats = zip(*best_path_coords)
-        ax.plot(path_lons, path_lats, color="black", linewidth=4.0, solid_capstyle='round', zorder=6)
-        ax.plot(path_lons, path_lats, color="#4361ee", linewidth=2.5, solid_capstyle='round', zorder=7)
+        ax.plot(path_lons, path_lats, color="black", linewidth=4.0, solid_capstyle='round', zorder=5)
+        ax.plot(path_lons, path_lats, color="#4361ee", linewidth=2.5, solid_capstyle='round', zorder=6)
 
     # 4. Markers
     if expanded_node_coords:
@@ -100,7 +93,6 @@ def draw_astar_overlay(ax, start_coords, goal_coords, best_path_coords, all_expl
                 verticalalignment='top', bbox=dict(boxstyle='round,pad=0.5', fc='white', alpha=0.8))
 
 if __name__ == "__main__":
-    # --- 1. SETUP AND LOG DATA LOADING ---
     print("Loading OSM data from PBF file...")
     osm_data = OSM("../data/mitte.osm.pbf")
     log_file_path = "../path_log.json"
@@ -108,7 +100,6 @@ if __name__ == "__main__":
     with open(log_file_path, 'r') as f:
         log_data = json.load(f)
 
-    # --- 2. EXTRACT PATHS AND CALCULATE BOUNDS ---
     final_path_ids, all_nodes = log_data["final_path"], log_data["nodes"]
     final_path_coords = [(all_nodes[str(nid)][1], all_nodes[str(nid)][0]) for nid in final_path_ids]
     start_coords, goal_coords = final_path_coords[0], final_path_coords[-1]
@@ -119,26 +110,15 @@ if __name__ == "__main__":
     path_bbox = (min(lons) - lon_margin, min(lats) - lat_margin, max(lons) + lon_margin, max(lats) + lat_margin)
     print(f"Calculated stable bounding box: {path_bbox}")
     
-    # --- 3. GATHER AND SAMPLE FRAMES ---
     print("Gathering and sampling frames from log...")
     all_frames_data = []
-    cumulative_edges_coords = set()
     for frame_data in log_data['frames']:
         if not frame_data.get('best_path'): continue
-
         expanded_node_id = str(frame_data['expanded'])
-        parent_id = str(frame_data['parent']) if frame_data['parent'] else None
-        
-        if parent_id and parent_id in all_nodes:
-            parent_coords = (all_nodes[parent_id][1], all_nodes[parent_id][0])
-            expanded_coords = (all_nodes[expanded_node_id][1], all_nodes[expanded_node_id][0])
-            cumulative_edges_coords.add(tuple(sorted((parent_coords, expanded_coords))))
-
         all_frames_data.append({
             'best_path_coords': [(all_nodes[str(nid)][1], all_nodes[str(nid)][0]) for nid in frame_data['best_path']],
             'expanded_node_coords': (all_nodes[expanded_node_id][1], all_nodes[expanded_node_id][0]),
             'scores': {'g': frame_data['g'], 'h': frame_data['h'], 'f': frame_data['f']},
-            'all_explored_edges': cumulative_edges_coords.copy()
         })
     
     TARGET_FRAMES = 200
@@ -148,41 +128,50 @@ if __name__ == "__main__":
     else:
         sampled_frames = all_frames_data
     
-    sampled_frames.append({
-        'best_path_coords': final_path_coords, 'expanded_node_coords': None,
-        'scores': None, 'all_explored_edges': cumulative_edges_coords
-    })
     print(f"Gathered {len(all_frames_data)} potential frames, sampled down to {len(sampled_frames)}.")
 
-    # --- 4. GENERATE PNGs FOR SAMPLED FRAMES ---
     frames_dir = "../data/frames"
     if os.path.exists(frames_dir): shutil.rmtree(frames_dir)
     os.makedirs(frames_dir)
     
     frame_files = []
-    print(f"Generating {len(sampled_frames)} PNG frames...")
+    print(f"Generating {len(sampled_frames) + 1} PNG frames...")
+    previous_paths_for_render = []
     for i, frame_info in enumerate(sampled_frames):
         frame_path = os.path.join(frames_dir, f"frame_{i:04d}.png")
-        if (i+1) % 20 == 0 or i == 0 or i == len(sampled_frames) - 1:
-             print(f"  - Rendering frame {i+1}/{len(sampled_frames)}")
+        if (i+1) % 20 == 0 or i == 0:
+             print(f"  - Rendering frame {i+1}/{len(sampled_frames) + 1}")
         
         fig, ax = create_base_map(osm=osm_data, bbox=path_bbox)
+        frame_info['previous_best_paths'] = previous_paths_for_render
         draw_astar_overlay(ax=ax, start_coords=start_coords, goal_coords=goal_coords, **frame_info)
         
         fig.savefig(frame_path, dpi=200, bbox_inches="tight", pad_inches=0, facecolor=fig.get_facecolor())
         plt.close(fig)
         frame_files.append(frame_path)
+        
+        # Add the current path to the history for the *next* frame
+        previous_paths_for_render.append(frame_info['best_path_coords'])
 
-    # --- 5. CREATE ANIMATED GIF ---
-    gif_path = "../data/astar_animation.gif"
+    # Render the final, definitive path frame
+    print(f"  - Rendering frame {len(sampled_frames) + 1}/{len(sampled_frames) + 1} (Final Path)")
+    final_frame_path = os.path.join(frames_dir, f"frame_{len(sampled_frames):04d}.png")
+    fig, ax = create_base_map(osm=osm_data, bbox=path_bbox)
+    draw_astar_overlay(ax=ax, start_coords=start_coords, goal_coords=goal_coords,
+                       best_path_coords=final_path_coords, previous_best_paths=previous_paths_for_render,
+                       expanded_node_coords=None, scores=None)
+    fig.savefig(final_frame_path, dpi=200, bbox_inches="tight", pad_inches=0, facecolor=fig.get_facecolor())
+    plt.close(fig)
+    frame_files.append(final_frame_path)
+
     print(f"Combining frames into GIF...")
     images = [Image.open(f) for f in frame_files]
     durations = [250] * (len(images) - 1) + [3000]
     
+    gif_path = "../data/astar_animation.gif"
     if images:
         images[0].save(gif_path, save_all=True, append_images=images[1:], optimize=True, duration=durations, loop=0)
     
-    # --- 6. CLEANUP ---
     print("Cleaning up temporary frame files...")
     shutil.rmtree(frames_dir)
     print(f"Done. Animation saved to {gif_path}")
