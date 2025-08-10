@@ -7,20 +7,37 @@ import warnings
 from pyrosm import OSM
 import matplotlib.pyplot as plt
 from PIL import Image
+import geopy.distance
 
 # Suppress the specific FutureWarning from pyrosm's dependencies
 warnings.filterwarnings("ignore", category=FutureWarning)
 
+def get_bbox_width_in_meters(bbox):
+    """Calculate the approximate width of a bounding box in meters."""
+    min_lon, min_lat, max_lon, max_lat = bbox
+    center_lat = (min_lat + max_lat) / 2
+    # Calculate distance along the line of latitude at the center of the box
+    return geopy.distance.geodesic((center_lat, min_lon), (center_lat, max_lon)).m
+
 def create_base_map(osm, bbox):
     """
     Creates a rich, styled base map figure and axes object for a given bounding box.
+    Road widths are scaled based on the geographic size of the bounding box.
     """
+    # --- DATA FETCHING ---
     all_roads = osm.get_network(network_type="driving")
     walkways = osm.get_network(network_type="walking")
     water = osm.get_data_by_custom_criteria(custom_filter={"natural": ["water"], "water": True, "waterway": True})
     parks = osm.get_data_by_custom_criteria(custom_filter={"leisure": ["park"], "landuse": ["grass", "forest"]})
     buildings = osm.get_data_by_custom_criteria(custom_filter={"building": True})
+    islands = osm.get_data_by_custom_criteria(custom_filter={"place": ["island", "islet"]})
 
+    # --- DYNAMIC LINEWIDTH SCALING (FIX 1) ---
+    REFERENCE_BBOX_WIDTH_M = 1500  # A baseline width in meters for our reference line widths
+    current_bbox_width_m = get_bbox_width_in_meters(bbox)
+    scale_factor = REFERENCE_BBOX_WIDTH_M / current_bbox_width_m
+    
+    # Filter road hierarchy
     major_roads, streets = None, None
     if all_roads is not None:
         major_road_types = ["motorway", "primary", "secondary", "tertiary"]
@@ -28,24 +45,28 @@ def create_base_map(osm, bbox):
         street_types = ["residential", "living_street", "unclassified", "service"]
         streets = all_roads[all_roads["highway"].isin(street_types)]
         
+    # --- STYLING AND PLOTTING ---
     bg_color = "#f8f5e4"
     fig, ax = plt.subplots(figsize=(8, 8), facecolor=bg_color)
     ax.set_facecolor(bg_color)
     
+    # Plot layers
     if water is not None: water.plot(ax=ax, color="#a6cee3", linewidth=0)
+    if islands is not None: islands.plot(ax=ax, color=bg_color, linewidth=0)
     if parks is not None: parks.plot(ax=ax, color="#d4e8d4", linewidth=0)
     if buildings is not None: buildings.plot(ax=ax, color="#e4e1d7", linewidth=0.5, edgecolor=bg_color)
-    if walkways is not None and not walkways.empty:
-        walkways.plot(ax=ax, color="#cfcbc1", linewidth=0.5, capstyle='round', joinstyle='round')
     
+    if walkways is not None and not walkways.empty:
+        walkways.plot(ax=ax, color="#cfcbc1", linewidth=scale_factor * 0.7, capstyle='round', joinstyle='round')
+
     road_casing_color = "#e4dcd2"
     if streets is not None and not streets.empty:
-        streets.plot(ax=ax, color=road_casing_color, linewidth=1.0, capstyle='round', joinstyle='round')
-        streets.plot(ax=ax, color="white", linewidth=0.5, capstyle='round', joinstyle='round')
+        streets.plot(ax=ax, color=road_casing_color, linewidth=scale_factor * 2.0, capstyle='round', joinstyle='round')
+        streets.plot(ax=ax, color="white", linewidth=scale_factor * 1.0, capstyle='round', joinstyle='round')
 
     if major_roads is not None and not major_roads.empty:
-        major_roads.plot(ax=ax, color=road_casing_color, linewidth=1.8, capstyle='round', joinstyle='round')
-        major_roads.plot(ax=ax, color="white", linewidth=1.0, capstyle='round', joinstyle='round')
+        major_roads.plot(ax=ax, color=road_casing_color, linewidth=scale_factor * 3.5, capstyle='round', joinstyle='round')
+        major_roads.plot(ax=ax, color="white", linewidth=scale_factor * 2.0, capstyle='round', joinstyle='round')
 
     left, bottom, right, top = bbox
     ax.set_xlim(left, right)
@@ -55,36 +76,26 @@ def create_base_map(osm, bbox):
     return fig, ax
 
 def draw_astar_overlay(ax, start_coords, goal_coords, best_path_coords, previous_best_paths, expanded_node_coords, scores):
-    """
-    Draws the A* visualization elements on top of an existing map axes.
-    """
-    # 1. Previous Best Paths (Faded Grey)
+    """Draws the A* visualization elements on top of an existing map axes."""
     if previous_best_paths:
         for path in previous_best_paths:
             if len(path) > 1:
                 lons, lats = zip(*path)
-                ax.plot(lons, lats, color="grey", linewidth=2.0, alpha=0.3, zorder=3)
+                ax.plot(lons, lats, color="grey", linewidth=1.5, alpha=0.4, zorder=3)
 
-    # 2. Heuristic Line (from the expanded node)
     if expanded_node_coords and goal_coords:
         ax.plot([expanded_node_coords[0], goal_coords[0]], [expanded_node_coords[1], goal_coords[1]],
                 color="#dbb42c", linewidth=1.2, linestyle='--', alpha=0.8, zorder=4)
         
-    # 3. Current Best Path (Solid Blue)
     if best_path_coords and len(best_path_coords) > 1:
         path_lons, path_lats = zip(*best_path_coords)
         ax.plot(path_lons, path_lats, color="black", linewidth=4.0, solid_capstyle='round', zorder=5)
         ax.plot(path_lons, path_lats, color="#4361ee", linewidth=2.5, solid_capstyle='round', zorder=6)
 
-    # 4. Markers
-    if expanded_node_coords:
-        ax.scatter(expanded_node_coords[0], expanded_node_coords[1], s=120, c='red', alpha=0.7, zorder=10)
-    if start_coords:
-        ax.scatter(start_coords[0], start_coords[1], s=100, c='#4361ee', edgecolor='black', zorder=11)
-    if goal_coords:
-        ax.scatter(goal_coords[0], goal_coords[1], s=250, c='#fee440', edgecolor='black', marker='*', zorder=11)
+    if expanded_node_coords: ax.scatter(expanded_node_coords[0], expanded_node_coords[1], s=120, c='red', alpha=0.7, zorder=10)
+    if start_coords: ax.scatter(start_coords[0], start_coords[1], s=100, c='#4361ee', edgecolor='black', zorder=11)
+    if goal_coords: ax.scatter(goal_coords[0], goal_coords[1], s=250, c='#fee440', edgecolor='black', marker='*', zorder=11)
 
-    # 5. Score Text
     if scores:
         score_text = f"g: {scores['g']} (path cost)\n" \
                      f"h: {scores['h']} (heuristic)\n" \
@@ -93,8 +104,6 @@ def draw_astar_overlay(ax, start_coords, goal_coords, best_path_coords, previous
                 verticalalignment='top', bbox=dict(boxstyle='round,pad=0.5', fc='white', alpha=0.8))
 
 if __name__ == "__main__":
-    print("Loading OSM data from PBF file...")
-    osm_data = OSM("../data/mitte.osm.pbf")
     log_file_path = "../path_log.json"
     print(f"Loading A* path data from {log_file_path}...")
     with open(log_file_path, 'r') as f:
@@ -105,19 +114,25 @@ if __name__ == "__main__":
     start_coords, goal_coords = final_path_coords[0], final_path_coords[-1]
     
     lons, lats = zip(*final_path_coords)
-    lon_margin = (max(lons) - min(lons)) * 0.1
-    lat_margin = (max(lats) - min(lats)) * 0.1
-    path_bbox = (min(lons) - lon_margin, min(lats) - lat_margin, max(lons) + lon_margin, max(lats) + lat_margin)
-    print(f"Calculated stable bounding box: {path_bbox}")
+    view_lon_margin = (max(lons) - min(lons)) * 0.1
+    view_lat_margin = (max(lats) - min(lats)) * 0.1
+    view_bbox = (min(lons) - view_lon_margin, min(lats) - view_lat_margin, max(lons) + view_lon_margin, max(lats) + view_lat_margin)
+    
+    # FIX 2: Create a larger bounding box for fetching data to ensure features like islands are included
+    fetch_lon_margin = (max(lons) - min(lons)) * 0.5
+    fetch_lat_margin = (max(lats) - min(lats)) * 0.5
+    fetch_bbox = (min(lons) - fetch_lon_margin, min(lats) - fetch_lat_margin, max(lons) + fetch_lon_margin, max(lats) + fetch_lat_margin)
+    
+    print(f"Initializing OSM with larger fetch box to include all nearby features...")
+    osm_data = OSM("../data/mitte.osm.pbf", bounding_box=list(fetch_bbox))
     
     print("Gathering and sampling frames from log...")
     all_frames_data = []
     for frame_data in log_data['frames']:
         if not frame_data.get('best_path'): continue
-        expanded_node_id = str(frame_data['expanded'])
         all_frames_data.append({
             'best_path_coords': [(all_nodes[str(nid)][1], all_nodes[str(nid)][0]) for nid in frame_data['best_path']],
-            'expanded_node_coords': (all_nodes[expanded_node_id][1], all_nodes[expanded_node_id][0]),
+            'expanded_node_coords': (all_nodes[str(frame_data['expanded'])][1], all_nodes[str(frame_data['expanded'])][0]),
             'scores': {'g': frame_data['g'], 'h': frame_data['h'], 'f': frame_data['f']},
         })
     
@@ -139,10 +154,10 @@ if __name__ == "__main__":
     previous_paths_for_render = []
     for i, frame_info in enumerate(sampled_frames):
         frame_path = os.path.join(frames_dir, f"frame_{i:04d}.png")
-        if (i+1) % 20 == 0 or i == 0:
+        if (i+1) % 20 == 0 or i == 0 or i == len(sampled_frames) - 1:
              print(f"  - Rendering frame {i+1}/{len(sampled_frames) + 1}")
         
-        fig, ax = create_base_map(osm=osm_data, bbox=path_bbox)
+        fig, ax = create_base_map(osm=osm_data, bbox=view_bbox)
         frame_info['previous_best_paths'] = previous_paths_for_render
         draw_astar_overlay(ax=ax, start_coords=start_coords, goal_coords=goal_coords, **frame_info)
         
@@ -150,13 +165,11 @@ if __name__ == "__main__":
         plt.close(fig)
         frame_files.append(frame_path)
         
-        # Add the current path to the history for the *next* frame
         previous_paths_for_render.append(frame_info['best_path_coords'])
 
-    # Render the final, definitive path frame
     print(f"  - Rendering frame {len(sampled_frames) + 1}/{len(sampled_frames) + 1} (Final Path)")
     final_frame_path = os.path.join(frames_dir, f"frame_{len(sampled_frames):04d}.png")
-    fig, ax = create_base_map(osm=osm_data, bbox=path_bbox)
+    fig, ax = create_base_map(osm=osm_data, bbox=view_bbox)
     draw_astar_overlay(ax=ax, start_coords=start_coords, goal_coords=goal_coords,
                        best_path_coords=final_path_coords, previous_best_paths=previous_paths_for_render,
                        expanded_node_coords=None, scores=None)
