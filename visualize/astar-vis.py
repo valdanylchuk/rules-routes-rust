@@ -14,7 +14,7 @@ warnings.filterwarnings("ignore", category=FutureWarning)
 def create_base_map(osm, bbox):
     """
     Creates a rich, styled base map figure and axes object for a given bounding box.
-    This function is now dedicated to drawing the map background correctly.
+    This function is self-contained and handles all data fetching for the map background.
     """
     # --- DATA FETCHING (for the full map extent) ---
     all_roads = osm.get_network(network_type="driving")
@@ -24,13 +24,12 @@ def create_base_map(osm, bbox):
     buildings = osm.get_data_by_custom_criteria(custom_filter={"building": True})
 
     # Filter road hierarchy
+    major_roads, streets = None, None
     if all_roads is not None:
         major_road_types = ["motorway", "primary", "secondary", "tertiary"]
         major_roads = all_roads[all_roads["highway"].isin(major_road_types)]
         street_types = ["residential", "living_street", "unclassified", "service"]
         streets = all_roads[all_roads["highway"].isin(street_types)]
-    else:
-        major_roads, streets = None, None
         
     # --- STYLING AND PLOTTING ---
     bg_color = "#f8f5e4"
@@ -69,22 +68,20 @@ def draw_astar_overlay(ax, start_coords, goal_coords, best_path_coords, all_expl
     # 1. Explored Web (Faded Grey)
     if all_explored_edges:
         for (lon1, lat1), (lon2, lat2) in all_explored_edges:
-            ax.plot([lon1, lon2], [lat1, lat2], color="grey", linewidth=0.8, alpha=0.6, zorder=3)
+            ax.plot([lon1, lon2], [lat1, lat2], color="black", linewidth=2.0, alpha=0.3, zorder=3)
+            ax.plot([lon1, lon2], [lat1, lat2], color="grey", linewidth=1.0, alpha=0.4, zorder=4)
 
     # 2. Heuristic Line (Thin, dashed Yellow)
     if best_path_coords and goal_coords:
         last_node_coords = best_path_coords[-1]
-        ax.plot(
-            [last_node_coords[0], goal_coords[0]],
-            [last_node_coords[1], goal_coords[1]],
-            color="#dbb42c", linewidth=1.2, linestyle='--', alpha=0.8, zorder=4
-        )
+        ax.plot([last_node_coords[0], goal_coords[0]], [last_node_coords[1], goal_coords[1]],
+                color="#dbb42c", linewidth=1.2, linestyle='--', alpha=0.8, zorder=5)
         
     # 3. Best Path So Far (Solid Blue)
     if best_path_coords and len(best_path_coords) > 1:
         path_lons, path_lats = zip(*best_path_coords)
-        ax.plot(path_lons, path_lats, color="black", linewidth=4.0, solid_capstyle='round', zorder=5)
-        ax.plot(path_lons, path_lats, color="#4361ee", linewidth=2.5, solid_capstyle='round', zorder=6)
+        ax.plot(path_lons, path_lats, color="black", linewidth=4.0, solid_capstyle='round', zorder=6)
+        ax.plot(path_lons, path_lats, color="#4361ee", linewidth=2.5, solid_capstyle='round', zorder=7)
 
     # 4. Markers
     if expanded_node_coords:
@@ -102,15 +99,10 @@ def draw_astar_overlay(ax, start_coords, goal_coords, best_path_coords, all_expl
         ax.text(0.02, 0.98, score_text, transform=ax.transAxes, fontsize=10,
                 verticalalignment='top', bbox=dict(boxstyle='round,pad=0.5', fc='white', alpha=0.8))
 
-# ===================================================================
-# Main execution block
-# ===================================================================
 if __name__ == "__main__":
     # --- 1. SETUP AND LOG DATA LOADING ---
     print("Loading OSM data from PBF file...")
-    # Load the full PBF, do not filter by bounding box here.
     osm_data = OSM("../data/mitte.osm.pbf")
-
     log_file_path = "../path_log.json"
     print(f"Loading A* path data from {log_file_path}...")
     with open(log_file_path, 'r') as f:
@@ -130,7 +122,7 @@ if __name__ == "__main__":
     # --- 3. GATHER AND SAMPLE FRAMES ---
     print("Gathering and sampling frames from log...")
     all_frames_data = []
-    cumulative_edges = set()
+    cumulative_edges_coords = set()
     for frame_data in log_data['frames']:
         if not frame_data.get('best_path'): continue
 
@@ -140,13 +132,13 @@ if __name__ == "__main__":
         if parent_id and parent_id in all_nodes:
             parent_coords = (all_nodes[parent_id][1], all_nodes[parent_id][0])
             expanded_coords = (all_nodes[expanded_node_id][1], all_nodes[expanded_node_id][0])
-            cumulative_edges.add(tuple(sorted((parent_coords, expanded_coords))))
+            cumulative_edges_coords.add(tuple(sorted((parent_coords, expanded_coords))))
 
         all_frames_data.append({
             'best_path_coords': [(all_nodes[str(nid)][1], all_nodes[str(nid)][0]) for nid in frame_data['best_path']],
             'expanded_node_coords': (all_nodes[expanded_node_id][1], all_nodes[expanded_node_id][0]),
             'scores': {'g': frame_data['g'], 'h': frame_data['h'], 'f': frame_data['f']},
-            'all_explored_edges': cumulative_edges.copy()
+            'all_explored_edges': cumulative_edges_coords.copy()
         })
     
     TARGET_FRAMES = 200
@@ -158,7 +150,7 @@ if __name__ == "__main__":
     
     sampled_frames.append({
         'best_path_coords': final_path_coords, 'expanded_node_coords': None,
-        'scores': None, 'all_explored_edges': cumulative_edges
+        'scores': None, 'all_explored_edges': cumulative_edges_coords
     })
     print(f"Gathered {len(all_frames_data)} potential frames, sampled down to {len(sampled_frames)}.")
 
@@ -174,10 +166,7 @@ if __name__ == "__main__":
         if (i+1) % 20 == 0 or i == 0 or i == len(sampled_frames) - 1:
              print(f"  - Rendering frame {i+1}/{len(sampled_frames)}")
         
-        # CORRECTED LOGIC: Create the full, rich base map first.
         fig, ax = create_base_map(osm=osm_data, bbox=path_bbox)
-        
-        # Then, draw the A* specific elements on top of it.
         draw_astar_overlay(ax=ax, start_coords=start_coords, goal_coords=goal_coords, **frame_info)
         
         fig.savefig(frame_path, dpi=200, bbox_inches="tight", pad_inches=0, facecolor=fig.get_facecolor())
