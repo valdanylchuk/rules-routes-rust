@@ -7,6 +7,25 @@ use std::fs::File;
 use std::io::BufReader;
 use std::time::Instant;
 
+/// Calculates the Haversine distance in meters between two latitude/longitude points.
+fn haversine_distance(p1: (f64, f64), p2: (f64, f64)) -> f64 {
+    const EARTH_RADIUS_METERS: f64 = 6_371_000.0;
+    let (lat1, lon1) = p1;
+    let (lat2, lon2) = p2;
+
+    let lat1_rad = lat1.to_radians();
+    let lat2_rad = lat2.to_radians();
+
+    let dlat = (lat2 - lat1).to_radians();
+    let dlon = (lon2 - lon1).to_radians();
+
+    let a = (dlat / 2.0).sin().powi(2)
+          + lat1_rad.cos() * lat2_rad.cos() * (dlon / 2.0).sin().powi(2);
+    let c = 2.0 * a.sqrt().atan2((1.0 - a).sqrt());
+
+    EARTH_RADIUS_METERS * c
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Loading pre-processed graph...");
     let file = File::open("preprocessed/mitte.bin")?;
@@ -18,7 +37,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // --- AUTOMATED SEARCH FOR AN INTERESTING PATH ---
 
-    let num_attempts = 1000;
+    let num_attempts = 100;
     let max_distance = 800; // meters
 
     let mut best_logger: Option<JsonLogger> = None;
@@ -27,28 +46,36 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut best_start_name = String::new();
     let mut best_end_name = String::new();
 
-    // Create a vector of named node IDs to pick from deterministically
     let named_nodes_vec: Vec<NodeId> = graph.node_names.keys().copied().collect();
     let num_named_nodes = named_nodes_vec.len();
+    
+    let mut skipped_count = 0; // Counter for our optimization
 
     println!("\nSearching for an interesting path (under {}m with high complexity)...", max_distance);
     let search_start_time = Instant::now();
 
     for i in 0..num_attempts {
-        // --- Deterministic node selection ---
-        // Pick start and end nodes using prime number strides to get varied pairs.
-        // The modulo operator (%) ensures the index wraps around the list.
         let start_idx = (i * 13) % num_named_nodes;
         let mut end_idx = (i * 17) % num_named_nodes;
-
-        // Ensure start and end nodes are not the same.
         if start_idx == end_idx {
             end_idx = (end_idx + 1) % num_named_nodes;
         }
-        // ------------------------------------
 
         let start_node = named_nodes_vec[start_idx];
         let end_node = named_nodes_vec[end_idx];
+
+        // --- OPTIMIZATION: Preliminary Distance Check ---
+        let start_coords = graph.coords[&start_node];
+        let end_coords = graph.coords[&end_node];
+        let direct_distance = haversine_distance(start_coords, end_coords);
+
+        if direct_distance > max_distance as f64 {
+            // If the straight-line distance is too long, the A* path will be even longer.
+            // Skip this pair entirely to save computation.
+            skipped_count += 1;
+            continue;
+        }
+        // ---------------------------------------------
 
         let mut logger = JsonLogger::new();
         let result = a_star(&graph, start_node, end_node, &mut logger);
@@ -68,11 +95,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
         if (i + 1) % 10 == 0 {
-             print!("\r[{}/{}] Searching...                     ", i + 1, num_attempts);
+             print!("\r[{}/{}] Searching... (skipped: {})         ", i + 1, num_attempts, skipped_count);
         }
     }
 
     println!("\nSearch completed in {:.2?}.", search_start_time.elapsed());
+    println!("   - (Skipped {} of {} pairs due to distance pre-filter)", skipped_count, num_attempts);
+
 
     // --- FINAL SAVING OF THE BEST PATH FOUND ---
 
