@@ -76,7 +76,20 @@ impl JsonLogger {
             if let Some(p) = frame.parent {
                 all_nodes_in_log.insert(p);
             }
+            
+            // --- START OF FIX ---
+            // Also collect nodes from the intermediate best path and frontier node
+            if let Some(path) = &frame.best_path {
+                for &node_id in path {
+                    all_nodes_in_log.insert(node_id);
+                }
+            }
+            if let Some(frontier_node) = frame.best_frontier {
+                all_nodes_in_log.insert(frontier_node);
+            }
+            // --- END OF FIX ---
         }
+
         if let Some(p) = &self.final_path {
             p.iter().for_each(|&id| {
                 all_nodes_in_log.insert(id);

@@ -7,16 +7,6 @@ use std::fs::File;
 use std::io::BufReader;
 use std::time::Instant;
 
-/// Finds a node ID by its name. This is a simple "reverse lookup".
-fn find_node_by_name(name_to_find: &str, graph: &Graph) -> Option<NodeId> {
-    for (&id, name) in &graph.node_names {
-        if name == name_to_find {
-            return Some(id);
-        }
-    }
-    None
-}
-
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Loading pre-processed graph...");
     let file = File::open("preprocessed/mitte.bin")?;
@@ -26,53 +16,85 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     println!("Graph loaded with {} nodes and {} named nodes.", graph.coords.len(), graph.node_names.len());
 
-    let start_name = "Berliner Dom";
-    let end_name = "Rosa-Luxemburg-Platz";
-    let Some(start_node) = find_node_by_name(start_name, &graph) else {
-        println!("Could not find start node: '{}'", start_name);
-        return Ok(())
-    };
-    let Some(end_node) = find_node_by_name(end_name, &graph) else {
-        println!("Could not find end node: '{}'", end_name);
-        return Ok(())
-    };
+    // --- AUTOMATED SEARCH FOR AN INTERESTING PATH ---
 
-    // Let's see some of the landmarks we found!
-    println!("\n--- Sample named nodes ---");
-    for (_, name) in graph.node_names.iter().take(10) {
-        println!("- {}", name);
+    let num_attempts = 1000;
+    let max_distance = 800; // meters
+
+    let mut best_logger: Option<JsonLogger> = None;
+    let mut best_path_info: Option<(Vec<NodeId>, u32)> = None;
+    let mut best_complexity_score = 0.0;
+    let mut best_start_name = String::new();
+    let mut best_end_name = String::new();
+
+    // Create a vector of named node IDs to pick from deterministically
+    let named_nodes_vec: Vec<NodeId> = graph.node_names.keys().copied().collect();
+    let num_named_nodes = named_nodes_vec.len();
+
+    println!("\nSearching for an interesting path (under {}m with high complexity)...", max_distance);
+    let search_start_time = Instant::now();
+
+    for i in 0..num_attempts {
+        // --- Deterministic node selection ---
+        // Pick start and end nodes using prime number strides to get varied pairs.
+        // The modulo operator (%) ensures the index wraps around the list.
+        let start_idx = (i * 13) % num_named_nodes;
+        let mut end_idx = (i * 17) % num_named_nodes;
+
+        // Ensure start and end nodes are not the same.
+        if start_idx == end_idx {
+            end_idx = (end_idx + 1) % num_named_nodes;
+        }
+        // ------------------------------------
+
+        let start_node = named_nodes_vec[start_idx];
+        let end_node = named_nodes_vec[end_idx];
+
+        let mut logger = JsonLogger::new();
+        let result = a_star(&graph, start_node, end_node, &mut logger);
+
+        if let Some((path, cost)) = result {
+            if cost < max_distance && !path.is_empty() {
+                let complexity = logger.frames.len() as f64 / path.len() as f64;
+
+                if complexity > best_complexity_score {
+                    print!("\r[{}/{}] Candidate found! Complexity: {:.2}   ", i + 1, num_attempts, complexity);
+                    best_complexity_score = complexity;
+                    best_path_info = Some((path, cost));
+                    best_logger = Some(logger);
+                    best_start_name = graph.node_names.get(&start_node).unwrap().clone();
+                    best_end_name = graph.node_names.get(&end_node).unwrap().clone();
+                }
+            }
+        }
+        if (i + 1) % 10 == 0 {
+             print!("\r[{}/{}] Searching...                     ", i + 1, num_attempts);
+        }
     }
 
-    println!("\nPlanning route from '{}' to '{}'...", start_name, end_name);
+    println!("\nSearch completed in {:.2?}.", search_start_time.elapsed());
 
-    // --- A* ALGORITHM WITH A DEDICATED LOGGER ---
-    
-    // 1. Create our logger instance.
-    let mut logger = JsonLogger::new();
+    // --- FINAL SAVING OF THE BEST PATH FOUND ---
 
-    let now = Instant::now();
-    // 2. Pass the logger to the algorithm.
-    let result = a_star(&graph, start_node, end_node, &mut logger);
-    let duration = now.elapsed();
+    if let (Some((path, cost)), Some(mut logger)) = (best_path_info, best_logger) {
+        println!("\n🏆 Best path found!");
+        println!("   - From: '{}'", best_start_name);
+        println!("   - To:   '{}'", best_end_name);
+        println!("   - Distance: {:.0} meters", cost);
+        println!("   - Steps: {}", path.len());
+        println!("   - Frames: {}", logger.frames.len());
+        println!("   - Complexity Score: {:.2}", best_complexity_score);
 
-    if let Some((path, cost)) = result {
-        println!("\n✅ Path found in {:.2?}!", duration);
-        println!("   - Total distance: {:.2} km", cost as f64 / 1000.0);
-        println!("   - Path has {} steps.", path.len());
-
-        // 3. Finalize and save the log after the run.
         let log_file_path = "path_log.json";
         println!("\n💾 Writing visualization log to '{}'...", log_file_path);
-        
-        // The saving logic is now neatly encapsulated in the logger.
-        logger.save_to_file(&graph, log_file_path)?;
-        
-        println!("   - Log file written successfully with {} frames.", logger.frames.len());
 
+        logger.save_to_file(&graph, log_file_path)?;
+
+        println!("   - Log file written successfully.");
     } else {
-        println!("\n❌ No path found after {:.2?}.", duration);
+        println!("\n❌ No suitable path found in {} attempts.", num_attempts);
+        println!("   - Try increasing the number of attempts or the max_distance.");
     }
-    // ------------------------------------
 
     Ok(())
 }
