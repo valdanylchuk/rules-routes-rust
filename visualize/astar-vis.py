@@ -23,12 +23,17 @@ def create_base_map(osm, bbox):
     Creates a rich, styled base map figure and axes object for a given bounding box.
     Road widths are scaled based on the geographic size of the bounding box.
     """
-    all_roads = osm.get_network(network_type="driving")
-    walkways = osm.get_network(network_type="walking")
-    water = osm.get_data_by_custom_criteria(custom_filter={"natural": ["water"], "water": True, "waterway": True})
-    parks = osm.get_data_by_custom_criteria(custom_filter={"leisure": ["park"], "landuse": ["grass", "forest"]})
-    buildings = osm.get_data_by_custom_criteria(custom_filter={"building": True})
-    islands = osm.get_data_by_custom_criteria(custom_filter={"place": ["island", "islet"]})
+
+    # Temporarily suppress UserWarnings that pyrosm issues when it can't find
+    # a certain type of data (e.g., no buildings in the bounding box).
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", UserWarning)
+        all_roads = osm.get_network(network_type="driving")
+        walkways = osm.get_network(network_type="walking")
+        water = osm.get_data_by_custom_criteria(custom_filter={"natural": ["water"], "water": True, "waterway": True})
+        parks = osm.get_data_by_custom_criteria(custom_filter={"leisure": ["park"], "landuse": ["grass", "forest"]})
+        buildings = osm.get_data_by_custom_criteria(custom_filter={"building": True})
+        islands = osm.get_data_by_custom_criteria(custom_filter={"place": ["island", "islet"]})
 
     REFERENCE_BBOX_WIDTH_M = 1500
     current_bbox_width_m = get_bbox_width_in_meters(bbox)
@@ -91,8 +96,8 @@ def draw_astar_overlay(ax, start_coords, goal_coords, best_path_coords, previous
 
     if scores:
         score_text = f"g: {scores['g']} (path cost)\n" \
-                     f"h: {scores['h']} (heuristic)\n" \
-                     f"f: {scores['f']} (total)"
+                    f"h: {scores['h']} (heuristic)\n" \
+                    f"f: {scores['f']} (total)"
         ax.text(0.02, 0.98, score_text, transform=ax.transAxes, fontsize=10,
                 verticalalignment='top', bbox=dict(boxstyle='round,pad=0.5', fc='white', alpha=0.8))
 
@@ -103,21 +108,38 @@ if __name__ == "__main__":
         log_data = json.load(f)
 
     final_path_ids, all_nodes = log_data["final_path"], log_data["nodes"]
+
+    print("Determining bounding box from all explored nodes...")
+    all_node_coords = [(node_data[1], node_data[0]) for node_data in all_nodes.values()]
+
+    if not all_node_coords:
+        raise ValueError("No nodes found in the log file to determine a bounding box.")
+
+    all_lons, all_lats = zip(*all_node_coords)
+    min_lon, max_lon = min(all_lons), max(all_lons)
+    min_lat, max_lat = min(all_lats), max(all_lats)
+
+    span_lon = max_lon - min_lon
+    span_lat = max_lat - min_lat
+    
+    if span_lon == 0: span_lon = 0.002
+    if span_lat == 0: span_lat = 0.002
+
+    view_bbox = (
+        min_lon - span_lon * 0.1, min_lat - span_lat * 0.1,
+        max_lon + span_lon * 0.1, max_lat + span_lat * 0.1
+    )
+    fetch_bbox = (
+        min_lon - span_lon * 0.5, min_lat - span_lat * 0.5,
+        max_lon + span_lon * 0.5, max_lat + span_lat * 0.5
+    )
+
     final_path_coords = [(all_nodes[str(nid)][1], all_nodes[str(nid)][0]) for nid in final_path_ids]
     start_coords, goal_coords = final_path_coords[0], final_path_coords[-1]
     
-    lons, lats = zip(*final_path_coords)
-    view_lon_margin = (max(lons) - min(lons)) * 0.1
-    view_lat_margin = (max(lats) - min(lats)) * 0.1
-    view_bbox = (min(lons) - view_lon_margin, min(lats) - view_lat_margin, max(lons) + view_lon_margin, max(lats) + view_lat_margin)
-    
-    fetch_lon_margin = (max(lons) - min(lons)) * 0.5
-    fetch_lat_margin = (max(lats) - min(lats)) * 0.5
-    fetch_bbox = (min(lons) - fetch_lon_margin, min(lats) - fetch_lat_margin, max(lons) + fetch_lon_margin, max(lats) + fetch_lat_margin)
-    
     print("Initializing OSM with larger fetch box...")
     osm_data = OSM("../data/mitte.osm.pbf", bounding_box=list(fetch_bbox))
-    
+
     print("Gathering and sampling frames from log...")
     all_frames_data = []
     for frame_data in log_data['frames']:
@@ -147,10 +169,11 @@ if __name__ == "__main__":
     for i, frame_info in enumerate(sampled_frames):
         frame_path = os.path.join(frames_dir, f"frame_{i:04d}.png")
         if (i+1) % 20 == 0 or i == 0 or i == len(sampled_frames) - 1:
-             print(f"  - Rendering frame {i+1}/{len(sampled_frames) + 1}")
+            print(f"  - Rendering frame {i+1}/{len(sampled_frames) + 1}")
         
         fig, ax = create_base_map(osm=osm_data, bbox=view_bbox)
         frame_info['previous_best_paths'] = previous_paths_for_render
+        # THIS IS THE CORRECTED LINE:
         draw_astar_overlay(ax=ax, start_coords=start_coords, goal_coords=goal_coords, **frame_info)
         
         fig.savefig(frame_path, dpi=200, bbox_inches="tight", pad_inches=0, facecolor=fig.get_facecolor())
@@ -163,14 +186,13 @@ if __name__ == "__main__":
     final_frame_path = os.path.join(frames_dir, f"frame_{len(sampled_frames):04d}.png")
     fig, ax = create_base_map(osm=osm_data, bbox=view_bbox)
     draw_astar_overlay(ax=ax, start_coords=start_coords, goal_coords=goal_coords,
-                       best_path_coords=final_path_coords, previous_best_paths=previous_paths_for_render,
-                       expanded_node_coords=None, scores=None)
+                    best_path_coords=final_path_coords, previous_best_paths=previous_paths_for_render,
+                    expanded_node_coords=None, scores=None)
     fig.savefig(final_frame_path, dpi=200, bbox_inches="tight", pad_inches=0, facecolor=fig.get_facecolor())
     plt.close(fig)
     frame_files.append(final_frame_path)
 
     print(f"Combining frames into GIF...")
-    # THE FIX IS HERE: Convert RGBA images to RGB to remove alpha channel before saving GIF.
     images = [Image.open(f).convert('RGB') for f in frame_files]
     durations = [250] * (len(images) - 1) + [3000]
     
