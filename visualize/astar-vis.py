@@ -3,9 +3,13 @@
 import json
 import os
 import shutil
+import warnings
 from pyrosm import OSM
 import matplotlib.pyplot as plt
 from PIL import Image
+
+# Suppress the specific FutureWarning from pyrosm's dependencies
+warnings.filterwarnings("ignore", category=FutureWarning)
 
 def create_map_plot(osm, bbox, output_path, dpi=300, start_coords=None, goal_coords=None, best_path_coords=None):
     """
@@ -86,7 +90,6 @@ if __name__ == "__main__":
         print("Error: 'final_path' or 'nodes' not found in JSON log.")
         exit()
 
-    # Get coordinates for the final path to define a stable bounding box
     final_path_coords = [(all_nodes[str(nid)][1], all_nodes[str(nid)][0]) for nid in final_path_ids if str(nid) in all_nodes]
     
     if len(final_path_coords) < 2:
@@ -96,76 +99,79 @@ if __name__ == "__main__":
     start_coords = final_path_coords[0]
     goal_coords = final_path_coords[-1]
     
-    # Define the bounding box from the final path with a 10% margin
     lons, lats = zip(*final_path_coords)
     lon_margin = (max(lons) - min(lons)) * 0.1
     lat_margin = (max(lats) - min(lats)) * 0.1
     path_bbox = (min(lons) - lon_margin, min(lats) - lat_margin, max(lons) + lon_margin, max(lats) + lat_margin)
     print(f"Calculated stable bounding box: {path_bbox}")
     
-    # --- 3. GENERATE FRAMES ---
+    # --- 3. GATHER AND SAMPLE FRAMES ---
+    print("Gathering all potential frames from log...")
+    all_best_paths = []
+    for frame_data in log_data['frames']:
+        if 'best_path' in frame_data and frame_data['best_path']:
+            best_path_ids = frame_data['best_path']
+            best_path_coords = [(all_nodes[str(nid)][1], all_nodes[str(nid)][0]) for nid in best_path_ids if str(nid) in all_nodes]
+            if best_path_coords:
+                all_best_paths.append(best_path_coords)
+    
+    print(f"Found {len(all_best_paths)} potential frames.")
+    
+    TARGET_FRAMES = 200
+    if len(all_best_paths) > TARGET_FRAMES:
+        print(f"Sampling down to ~{TARGET_FRAMES} frames.")
+        step = len(all_best_paths) // TARGET_FRAMES
+        sampled_paths = all_best_paths[::step]
+    else:
+        print("Using all available frames as there are fewer than the target.")
+        sampled_paths = all_best_paths
+            
+    # Ensure the final, correct path is always the last frame
+    sampled_paths.append(final_path_coords)
+
+    # --- 4. GENERATE PNGs FOR SAMPLED FRAMES ---
     frames_dir = "../data/frames"
     if os.path.exists(frames_dir):
         shutil.rmtree(frames_dir)
     os.makedirs(frames_dir)
     
     frame_files = []
-    
-    print("Generating intermediate frames...")
-    frame_counter = 0
-    for i, frame_data in enumerate(log_data['frames']):
-        if 'best_path' in frame_data and frame_data['best_path']:
-            best_path_ids = frame_data['best_path']
-            best_path_coords = [(all_nodes[str(nid)][1], all_nodes[str(nid)][0]) for nid in best_path_ids if str(nid) in all_nodes]
+    print(f"Generating {len(sampled_paths)} PNG frames...")
+    for i, path_coords in enumerate(sampled_paths):
+        frame_path = os.path.join(frames_dir, f"frame_{i:04d}.png")
+        print(f"  - Rendering frame {i+1}/{len(sampled_paths)}")
+        create_map_plot(
+            osm=osm_data,
+            bbox=path_bbox,
+            output_path=frame_path,
+            start_coords=start_coords,
+            goal_coords=goal_coords,
+            best_path_coords=path_coords
+        )
+        frame_files.append(frame_path)
 
-            if not best_path_coords:
-                continue
-
-            frame_path = os.path.join(frames_dir, f"frame_{frame_counter:04d}.png")
-            print(f"  - Rendering frame {frame_counter+1}")
-            create_map_plot(
-                osm=osm_data,
-                bbox=path_bbox,
-                output_path=frame_path,
-                start_coords=start_coords,
-                goal_coords=goal_coords,
-                best_path_coords=best_path_coords
-            )
-            frame_files.append(frame_path)
-            frame_counter += 1
-
-    # Add the final, completed path as the last frame
-    print("Generating final path frame...")
-    final_frame_path = os.path.join(frames_dir, f"frame_{frame_counter:04d}.png")
-    create_map_plot(
-        osm=osm_data,
-        bbox=path_bbox,
-        output_path=final_frame_path,
-        start_coords=start_coords,
-        goal_coords=goal_coords,
-        best_path_coords=final_path_coords
-    )
-    frame_files.append(final_frame_path)
-
-    # --- 4. CREATE ANIMATED GIF ---
+    # --- 5. CREATE ANIMATED GIF ---
     gif_path = "../data/astar_animation.gif"
-    print(f"Combining {len(frame_files)} frames into {gif_path}...")
+    print(f"Combining frames into {gif_path}...")
     
     images = [Image.open(f) for f in frame_files]
     
-    # Set duration: 150ms for intermediate frames, 2000ms (2s) for the final frame
-    durations = [150] * (len(images) - 1) + [2000]
+    # Duration: 100ms for intermediate frames, 2 seconds for the final frame
+    durations = [100] * (len(images) - 1) + [2000]
     
-    images[0].save(
-        gif_path,
-        save_all=True,
-        append_images=images[1:],
-        optimize=True,
-        duration=durations,
-        loop=0  # Loop forever
-    )
+    if images:
+        images[0].save(
+            gif_path,
+            save_all=True,
+            append_images=images[1:],
+            optimize=True,
+            duration=durations,
+            loop=0
+        )
+    else:
+        print("No frames were generated, skipping GIF creation.")
 
-    # --- 5. CLEANUP ---
+    # --- 6. CLEANUP ---
     print("Cleaning up temporary frame files...")
     shutil.rmtree(frames_dir)
 
