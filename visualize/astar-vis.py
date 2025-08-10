@@ -25,6 +25,8 @@ def create_map_plot(osm, bbox, output_path, dpi=300, start_coords=None, goal_coo
         best_path_coords (list, optional): List of (lon, lat) tuples for the current best path.
     """
     # --- DATA FETCHING ---
+    # To speed up, we only fetch map data once and pass it around if needed,
+    # but for simplicity here, we re-fetch per frame. This could be optimized later.
     all_roads = osm.get_network(network_type="driving")
     water = osm.get_data_by_custom_criteria(custom_filter={"natural": ["water"], "water": True, "waterway": True})
     parks = osm.get_data_by_custom_criteria(custom_filter={"leisure": ["park"], "landuse": ["grass", "forest"]})
@@ -46,15 +48,13 @@ def create_map_plot(osm, bbox, output_path, dpi=300, start_coords=None, goal_coo
     # --- PLOT A* PATH AND MARKERS ---
     if best_path_coords and len(best_path_coords) > 1:
         path_lons, path_lats = zip(*best_path_coords)
-        # Path line (blue with a black casing)
         ax.plot(path_lons, path_lats, color="black", linewidth=3.5, solid_capstyle='round', zorder=9)
-        ax.plot(path_lons, path_lats, color="#4361ee", linewidth=2.5, solid_capstyle='round', zorder=10)
+        ax.plot(path_lons, path_lats, color="#4361ee", linewidth=2.5, solid_capstyle='round', zorder=10) # Blue path
 
-    # Plot start and end markers on top
     if start_coords:
-        ax.scatter(start_coords[0], start_coords[1], s=100, c='#4361ee', edgecolor='black', zorder=11, label='Start')
+        ax.scatter(start_coords[0], start_coords[1], s=100, c='#4361ee', edgecolor='black', zorder=11, label='Start') # Blue start
     if goal_coords:
-        ax.scatter(goal_coords[0], goal_coords[1], s=250, c='#fee440', edgecolor='black', marker='*', zorder=11, label='End')
+        ax.scatter(goal_coords[0], goal_coords[1], s=250, c='#fee440', edgecolor='black', marker='*', zorder=11, label='End') # Yellow star goal
 
     # --- APPLY BOUNDING BOX AND SAVE ---
     left, bottom, right, top = bbox
@@ -111,22 +111,33 @@ if __name__ == "__main__":
     for frame_data in log_data['frames']:
         if 'best_path' in frame_data and frame_data['best_path']:
             best_path_ids = frame_data['best_path']
-            best_path_coords = [(all_nodes[str(nid)][1], all_nodes[str(nid)][0]) for nid in best_path_ids if str(nid) in all_nodes]
-            if best_path_coords:
-                all_best_paths.append(best_path_coords)
+            path_coords = [(all_nodes[str(nid)][1], all_nodes[str(nid)][0]) for nid in best_path_ids if str(nid) in all_nodes]
+            if path_coords:
+                all_best_paths.append(path_coords)
     
     print(f"Found {len(all_best_paths)} potential frames.")
     
     TARGET_FRAMES = 200
     if len(all_best_paths) > TARGET_FRAMES:
         print(f"Sampling down to ~{TARGET_FRAMES} frames.")
-        step = len(all_best_paths) // TARGET_FRAMES
-        sampled_paths = all_best_paths[::step]
+        # We want TARGET_FRAMES total, with the last one being the *actual* final path.
+        # So, we sample (TARGET_FRAMES - 1) from the intermediate paths.
+        num_intermediate_to_sample = TARGET_FRAMES - 1
+        total_available = len(all_best_paths)
+        
+        # Generate evenly spaced indices from the list of available paths.
+        # Using a set handles potential duplicate indices from rounding.
+        indices = sorted(list(set(
+            int(i * (total_available - 1) / (num_intermediate_to_sample - 1))
+            for i in range(num_intermediate_to_sample)
+        )))
+        
+        sampled_paths = [all_best_paths[i] for i in indices]
     else:
         print("Using all available frames as there are fewer than the target.")
         sampled_paths = all_best_paths
             
-    # Ensure the final, correct path is always the last frame
+    # Crucially, add the guaranteed final path *after* sampling
     sampled_paths.append(final_path_coords)
 
     # --- 4. GENERATE PNGs FOR SAMPLED FRAMES ---
@@ -139,7 +150,7 @@ if __name__ == "__main__":
     print(f"Generating {len(sampled_paths)} PNG frames...")
     for i, path_coords in enumerate(sampled_paths):
         frame_path = os.path.join(frames_dir, f"frame_{i:04d}.png")
-        print(f"  - Rendering frame {i+1}/{len(sampled_paths)}")
+        print(f"  - Rendering frame {i+1}/{len(sampled_paths)}") 
         create_map_plot(
             osm=osm_data,
             bbox=path_bbox,
