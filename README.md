@@ -8,8 +8,8 @@ Sample demo files:
 
 1. Berlin Mitte, near Charite clinic:
 
-[!data/good-examples/Charite-1/astar_animation.gif]
+![Astar Animation](data/good-examples/Charite-1/astar_animation.gif)
 
 2. Berlin Mitte, near Hackescher Markt:
 
-[!data/good-examples/HackescherMarkt/astar_animation.gif]
+![Astar Animation](data/good-examples/HackescherMarkt/astar_animation.gif)
